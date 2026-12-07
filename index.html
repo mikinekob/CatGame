@@ -1,0 +1,2298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>保護シャム猫の3D倉庫＆里親マッチングシミュレーター</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    background-color: #131921;
+    color: #fff;
+  }
+  #canvas-container {
+    width: 100vw;
+    height: 100vh;
+    display: block;
+  }
+
+  /* 上部ステータスバー */
+  #top-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    background: linear-gradient(180deg, rgba(19, 25, 33, 0.96) 0%, rgba(35, 47, 62, 0.88) 100%);
+    padding: 8px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    border-bottom: 2px solid #ff9900;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    z-index: 10;
+  }
+  .stat-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .stat-box {
+    background: rgba(0, 0, 0, 0.45);
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 153, 0, 0.4);
+    font-size: 13px;
+    font-weight: bold;
+  }
+  .stat-value {
+    color: #ff9900;
+    font-size: 15px;
+    margin-left: 4px;
+  }
+  .male-badge { color: #60a5fa; }
+  .female-badge { color: #f472b6; }
+  .grad-badge { color: #fde047; }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #laser-toggle {
+    background: #1f2937;
+    color: #f87171;
+    border: 2px solid #ef4444;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  #laser-toggle.active {
+    background: #ef4444;
+    color: #fff;
+    box-shadow: 0 0 14px #ef4444;
+  }
+
+  #event-banner {
+    background: #232f3e;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    border: 1px solid #485769;
+    transition: all 0.3s ease;
+  }
+  #event-banner.fever {
+    background: linear-gradient(90deg, #ff416c, #ff4b2b);
+    border-color: #fff;
+    color: #fff;
+    animation: pulse 0.8s infinite alternate;
+    box-shadow: 0 0 15px rgba(255, 75, 43, 0.85);
+  }
+  @keyframes pulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.04); }
+  }
+
+  /* 全画面・里親＆卒業猫2ショット記念エフェクト（一定時間で自動消滅） */
+  #graduation-fullscreen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(255, 215, 130, 0.28) 0%, rgba(19, 25, 33, 0.84) 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    backdrop-filter: blur(3px);
+    overflow: hidden;
+  }
+  #graduation-fullscreen.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .polaroid-card {
+    background: #fffdf9;
+    color: #3b2314;
+    padding: 14px 16px 18px;
+    border-radius: 14px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 35px rgba(255, 183, 77, 0.7);
+    border: 4px solid #f59e0b;
+    text-align: center;
+    max-width: 92vw;
+    width: 400px;
+    transform: scale(0.78) rotate(-2deg);
+    transition: transform 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+    z-index: 2;
+  }
+  #graduation-fullscreen.show .polaroid-card {
+    transform: scale(1) rotate(0deg);
+  }
+  #photo-canvas {
+    width: 100%;
+    height: 215px;
+    border-radius: 8px;
+    display: block;
+    background: #fef3c7;
+    border: 2px solid #fde68a;
+  }
+  .polaroid-badge {
+    display: inline-block;
+    background: linear-gradient(90deg, #f59e0b, #ea580c);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 4px 14px;
+    border-radius: 20px;
+    margin-top: -14px;
+    margin-bottom: 6px;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+  }
+  #grad-photo-title {
+    font-size: 17px;
+    font-weight: 900;
+    color: #9a3412;
+    margin: 2px 0 4px;
+  }
+  #grad-adopter-profile {
+    display: inline-block;
+    background: #fff7ed;
+    border: 1px solid #fdba74;
+    color: #c2410c;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 3px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+  }
+  #grad-photo-desc {
+    font-size: 12.5px;
+    font-weight: bold;
+    color: #57534e;
+    line-height: 1.45;
+  }
+  #grad-photo-reward {
+    margin-top: 8px;
+    background: #fef3c7;
+    border: 1px dashed #d97706;
+    color: #b45309;
+    font-weight: 900;
+    font-size: 13.5px;
+    padding: 5px;
+    border-radius: 8px;
+  }
+  .auto-close-bar-bg {
+    width: 100%;
+    height: 5px;
+    background: #e5e7eb;
+    border-radius: 3px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  #grad-auto-bar {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #f59e0b, #ea580c);
+    transform-origin: left;
+  }
+  #grad-close-btn {
+    margin-top: 10px;
+    background: linear-gradient(180deg, #ff9900, #e68a00);
+    color: #111;
+    border: none;
+    border-radius: 20px;
+    padding: 6px 22px;
+    font-weight: 900;
+    font-size: 12px;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+  }
+
+  /* 全画面・表彰状エフェクト（札幌市100匹単位 / 北海道1000匹単位） */
+  #award-fullscreen {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(250, 204, 21, 0.35) 0%, rgba(15, 23, 42, 0.92) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s ease;
+    backdrop-filter: blur(5px);
+    overflow: hidden;
+  }
+  #award-fullscreen.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .certificate-card {
+    background: linear-gradient(180deg, #fffef5 0%, #fef9c3 100%);
+    color: #1e293b;
+    width: 440px;
+    max-width: 92vw;
+    padding: 22px 24px;
+    border-radius: 12px;
+    border: 6px double #ca8a04;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 50px rgba(250, 204, 21, 0.75);
+    text-align: center;
+    position: relative;
+    z-index: 2;
+    transform: scale(0.75);
+    transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  #award-fullscreen.show .certificate-card {
+    transform: scale(1);
+  }
+  .certificate-card.hokkaido-style {
+    background: linear-gradient(180deg, #f8fafc 0%, #e0f2fe 50%, #fef08a 100%);
+    border: 8px double #1d4ed8;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.9), 0 0 65px rgba(56, 189, 248, 0.9);
+  }
+  #award-emblem {
+    font-size: 46px;
+    margin-bottom: 4px;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.25));
+  }
+  #award-title {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: #92400e;
+    border-bottom: 2px solid #ca8a04;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+  }
+  .certificate-card.hokkaido-style #award-title {
+    color: #1e3a8a;
+    border-bottom-color: #2563eb;
+  }
+  #award-recipient {
+    font-size: 16px;
+    font-weight: 900;
+    margin-bottom: 10px;
+    color: #0f172a;
+  }
+  #award-body {
+    font-size: 13.5px;
+    font-weight: bold;
+    line-height: 1.65;
+    color: #334155;
+    margin-bottom: 14px;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.65);
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(202, 138, 4, 0.35);
+  }
+  #award-issuer {
+    font-size: 14px;
+    font-weight: 900;
+    text-align: right;
+    color: #78350f;
+    margin-bottom: 10px;
+  }
+  .certificate-card.hokkaido-style #award-issuer {
+    color: #1e40af;
+  }
+  #award-grant {
+    background: linear-gradient(90deg, #f59e0b, #d97706);
+    color: #fff;
+    font-weight: 900;
+    font-size: 14px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+  .certificate-card.hokkaido-style #award-grant {
+    background: linear-gradient(90deg, #2563eb, #0284c7);
+  }
+  #award-auto-bar {
+    width: 100%;
+    height: 100%;
+    background: #ca8a04;
+    transform-origin: left;
+  }
+  .certificate-card.hokkaido-style #award-auto-bar {
+    background: #2563eb;
+  }
+  #award-close-btn {
+    margin-top: 10px;
+    background: #1e293b;
+    color: #fff;
+    border: none;
+    border-radius: 20px;
+    padding: 7px 24px;
+    font-weight: bold;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .confetti-particle {
+    position: absolute;
+    font-size: 22px;
+    animation: confettiFall 3.6s ease-in forwards;
+    pointer-events: none;
+    z-index: 1;
+  }
+  @keyframes confettiFall {
+    0% { transform: translateY(-10vh) rotate(0deg) scale(0.8); opacity: 1; }
+    100% { transform: translateY(105vh) rotate(540deg) scale(1.2); opacity: 0; }
+  }
+
+  /* 猫クリック時のミニステータスカード */
+  #cat-inspector {
+    position: fixed;
+    top: 64px;
+    left: 14px;
+    width: 265px;
+    background: rgba(23, 31, 42, 0.95);
+    border: 2px solid #ff9900;
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    z-index: 15;
+    display: none;
+    backdrop-filter: blur(4px);
+  }
+  #cat-inspector-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+  #cat-inspector-name {
+    font-size: 15px;
+    font-weight: bold;
+  }
+  #cat-inspector-close {
+    background: none;
+    border: none;
+    color: #9ca3af;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .skill-tag {
+    display: inline-block;
+    background: rgba(255, 153, 0, 0.2);
+    border: 1px solid #ff9900;
+    color: #fbbf24;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    font-weight: bold;
+  }
+  .inspector-row {
+    font-size: 12px;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .bar-bg {
+    width: 115px;
+    height: 8px;
+    background: #374151;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    transition: width 0.2s;
+  }
+
+  /* 下部ショップメニュー（5ボタン） */
+  #bottom-menu {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: linear-gradient(0deg, rgba(19, 25, 33, 0.97) 0%, rgba(35, 47, 62, 0.9) 100%);
+    padding: 8px 10px 12px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    border-top: 2px solid #ff9900;
+    z-index: 10;
+  }
+  @media (max-width: 820px) {
+    #bottom-menu {
+      grid-template-columns: repeat(3, 1fr);
+      padding: 6px;
+      gap: 5px;
+    }
+    .stat-box { font-size: 11px; padding: 4px 7px; }
+    .stat-value { font-size: 13px; }
+  }
+  @media (max-width: 480px) {
+    #bottom-menu {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  .shop-btn {
+    background: linear-gradient(180deg, #f7dfa5 0%, #f0c14b 100%);
+    color: #111;
+    border: 1px solid #a88734;
+    border-radius: 8px;
+    padding: 6px 4px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+  }
+  .shop-btn:active:not(:disabled) {
+    transform: translateY(2px);
+  }
+  .shop-btn:disabled {
+    background: #4a5568;
+    color: #a0aec0;
+    border-color: #2d3748;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .btn-title {
+    font-size: 12px;
+    margin-bottom: 2px;
+    white-space: nowrap;
+  }
+  .btn-cost {
+    font-size: 11px;
+    color: #b12704;
+    background: rgba(255, 255, 255, 0.7);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .shop-btn:disabled .btn-cost {
+    color: #cbd5e0;
+    background: rgba(0, 0, 0, 0.25);
+  }
+  .btn-sub {
+    font-size: 10px;
+    margin-top: 2px;
+    opacity: 0.85;
+  }
+
+  /* フローティングテキスト＆頭上ステータスアイコン */
+  #overlay-layer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 5;
+  }
+  .float-text {
+    position: absolute;
+    font-weight: 900;
+    font-size: 19px;
+    color: #48bb78;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(72, 187, 120, 0.7);
+    transform: translate(-50%, -50%);
+    animation: floatUp 1.3s ease-out forwards;
+    white-space: nowrap;
+  }
+  .float-text.fever-text {
+    color: #ffeb3b;
+    font-size: 23px;
+    text-shadow: 0 2px 6px #d32f2f, 0 0 12px #ff9800;
+  }
+  .float-text.love-text {
+    color: #f472b6;
+    font-size: 18px;
+    text-shadow: 0 2px 4px #831843;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, -20%) scale(0.8); }
+    20% { transform: translate(-50%, -50%) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -140%) scale(1); }
+  }
+  .cat-bubble {
+    position: absolute;
+    font-size: 18px;
+    transform: translate(-50%, -100%);
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.8));
+    transition: opacity 0.15s;
+  }
+</style>
+<!-- Three.js & OrbitControls (CDN) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<div id="top-bar">
+  <div class="stat-group">
+    <div class="stat-box">💰 資金:<span id="ui-money" class="stat-value">$300</span></div>
+    <div class="stat-box">📦 出荷:<span id="ui-shipped" class="stat-value">0</span></div>
+    <div class="stat-box">
+      🐱 在籍:<span id="ui-cats" class="stat-value">2</span>
+      (<span class="male-badge">♂<span id="ui-male">1</span></span>/<span class="female-badge">♀<span id="ui-female">1</span></span>)
+    </div>
+    <div class="stat-box">🏡 卒業(里親決定):<span id="ui-graduated" class="stat-value grad-badge">0匹</span></div>
+  </div>
+  <div class="top-controls">
+    <button id="laser-toggle">🔴 レーザー誘導: OFF</button>
+    <div id="event-banner">🚚 通常稼働（セールまで: <span id="ui-timer">35</span>秒）</div>
+  </div>
+</div>
+
+<!-- 全画面：里親さん＆卒業猫の幸せ2ショット記念写真エフェクト（一定時間で自動消滅） -->
+<div id="graduation-fullscreen">
+  <div class="polaroid-card">
+    <canvas id="photo-canvas" width="420" height="230"></canvas>
+    <div class="polaroid-badge">📸 祝・ずっとのお家が決まりました！</div>
+    <div id="grad-photo-title">レオくん (♂) 卒業記念ショット</div>
+    <div id="grad-adopter-profile">📍 札幌市中央区在住 ／ 大学病院の看護師さん</div>
+    <div id="grad-photo-desc">新しい家族に抱っこされて幸せいっぱいです！</div>
+    <div id="grad-photo-reward">🎁 里親さんからの寄付金 +$155</div>
+    <div class="auto-close-bar-bg"><div id="grad-auto-bar"></div></div>
+    <button id="grad-close-btn">見送る</button>
+  </div>
+</div>
+
+<!-- 全画面：自治体表彰エフェクト（札幌市100匹単位 / 北海道1000匹単位・一定時間で自動消滅） -->
+<div id="award-fullscreen">
+  <div id="award-card" class="certificate-card">
+    <div id="award-emblem">🏅</div>
+    <div id="award-title">表 彰 状</div>
+    <div id="award-recipient">シャム猫物流センター 殿</div>
+    <div id="award-body"></div>
+    <div id="award-issuer">札幌市長</div>
+    <div id="award-grant">🎊 特別保護活動助成金 +$2,000 交付！</div>
+    <div class="auto-close-bar-bg"><div id="award-auto-bar"></div></div>
+    <button id="award-close-btn">受け取る</button>
+  </div>
+</div>
+
+<!-- 猫クリック時のミニステータス表示 -->
+<div id="cat-inspector">
+  <div id="cat-inspector-header">
+    <span id="cat-inspector-name">シャム猫</span>
+    <button id="cat-inspector-close">✕</button>
+  </div>
+  <div id="ins-skill" class="skill-tag">✨ 性格スキル</div>
+  <div class="inspector-row"><span>現在の状態:</span><strong id="ins-state" style="color:#fbbf24;">仕事中</strong></div>
+  <div class="inspector-row"><span>運んだ荷物:</span><strong id="ins-carried">0 個</strong></div>
+  <div class="inspector-row">
+    <span>人馴れ(卒業まで):</span>
+    <div class="bar-bg"><div id="ins-social" class="bar-fill" style="width:20%; background:#facc15;"></div></div>
+  </div>
+  <div class="inspector-row">
+    <span>スタミナ:</span>
+    <div class="bar-bg"><div id="ins-stamina" class="bar-fill" style="width:100%; background:#34d399;"></div></div>
+  </div>
+  <div class="inspector-row">
+    <span>ごきげん度:</span>
+    <div class="bar-bg"><div id="ins-mood" class="bar-fill" style="width:100%; background:#f472b6;"></div></div>
+  </div>
+</div>
+
+<div id="overlay-layer"></div>
+<div id="canvas-container"></div>
+
+<div id="bottom-menu">
+  <button id="btn-hire" class="shop-btn">
+    <span class="btn-title">🐱 保護シャム猫を迎える</span>
+    <span class="btn-cost" id="cost-hire">$100 (固定)</span>
+    <span class="btn-sub" id="sub-hire">性格スキル付き(♂/♀)</span>
+  </button>
+  <button id="btn-shelf" class="shop-btn">
+    <span class="btn-title">📦 商品棚の増設</span>
+    <span class="btn-cost" id="cost-shelf">$140</span>
+    <span class="btn-sub" id="sub-shelf">現在: 2基 / 最大9基</span>
+  </button>
+  <button id="btn-food" class="shop-btn">
+    <span class="btn-title">🐟 高級カリカリ導入</span>
+    <span class="btn-cost" id="cost-food">$130</span>
+    <span class="btn-sub" id="sub-food">Lv.1 (回復&食後速度UP)</span>
+  </button>
+  <button id="btn-toy" class="shop-btn">
+    <span class="btn-title">🪶 猫じゃらし強化</span>
+    <span class="btn-cost" id="cost-toy">$130</span>
+    <span class="btn-sub" id="sub-toy">Lv.1 (ボーナス15秒)</span>
+  </button>
+  <button id="btn-value" class="shop-btn">
+    <span class="btn-title">💰 梱包単価UP</span>
+    <span class="btn-cost" id="cost-value">$150</span>
+    <span class="btn-sub" id="sub-value">Lv.1 ($30 / 個)</span>
+  </button>
+</div>
+
+<script>
+(() => {
+  // ==========================================
+  // 1. ゲーム状態・性格スキル定義（保護猫の迎え入れ費用は$100固定）
+  // ==========================================
+  const FIXED_HIRE_COST = 100;
+
+  const state = {
+    money: 300,
+    shipped: 0,
+    graduatedCount: 0,
+    hireCost: FIXED_HIRE_COST,
+    shelfCount: 0,
+    maxShelves: 9,
+    shelfCost: 140,
+    foodLevel: 1,
+    foodCost: 130,
+    toyLevel: 1,
+    toyCost: 130,
+    valueLevel: 1,
+    valueCost: 150,
+    baseReward: 30,
+    isFever: false,
+    feverTimer: 35,
+    feverDuration: 30,
+    feverInterval: 45,
+    selectedCat: null,
+    laserMode: false,
+    laserActive: false,
+    laserPos: new THREE.Vector3(),
+    groomCooldown: 0
+  };
+
+  const PERSONALITIES = [
+    { id: 'strong',  label: '💪 力持ち (運搬速度+25%)', speedMult: 1.25, rewardMult: 1.0,  foodMult: 1.0, immuneFL: false },
+    { id: 'greedy',  label: '🐟 甘えん坊 (おやつ効果2倍)', speedMult: 1.0,  rewardMult: 1.0,  foodMult: 2.0, immuneFL: false },
+    { id: 'chill',   label: '😎 マイペース (リフトに動じない)', speedMult: 1.05, rewardMult: 1.0,  foodMult: 1.0, immuneFL: true },
+    { id: 'polite',  label: '🎀 丁寧梱包 (売上+$15ボーナス)', speedMult: 1.0,  rewardMult: 1.25, foodMult: 1.0, immuneFL: false },
+    { id: 'playful', label: '⚡ わんぱく (人馴れ成長が早い)', speedMult: 1.15, rewardMult: 1.0,  foodMult: 1.0, immuneFL: false }
+  ];
+
+  const MALE_NAMES = ['レオ', 'ソラ', 'コタロウ', 'レオン', 'マル', 'チョコ', 'モカ', 'ルイ', 'テオ', 'ジル', 'フク', 'ハル'];
+  const FEMALE_NAMES = ['ルナ', 'ミミ', 'ココ', 'モモ', 'ハナ', 'メイ', 'ベル', 'リリィ', 'シエル', 'アン', 'キナコ', 'ユズ'];
+
+  // 札幌市10区＆職業を組み合わせた里親プロフィール
+  const SAPPORO_WARDS = [
+    '中央区', '北区', '東区', '白石区', '豊平区',
+    '南区', '西区', '厚別区', '手稲区', '清田区'
+  ];
+
+  const ADOPTER_JOBS = [
+    { job: 'システムエンジニア',       hairColor: '#1f2937', shirtColor: '#2563eb', bgTop: '#bae6fd', bgBottom: '#fef3c7' },
+    { job: '小学校の先生',             hairColor: '#4b3621', shirtColor: '#f59e0b', bgTop: '#fef9c3', bgBottom: '#fed7aa' },
+    { job: '総合病院の看護師さん',     hairColor: '#5c4033', shirtColor: '#ec4899', bgTop: '#fce7f3', bgBottom: '#e0f2fe' },
+    { job: '建築デザイナー',           hairColor: '#374151', shirtColor: '#10b981', bgTop: '#d1fae5', bgBottom: '#fef3c7' },
+    { job: 'パン屋さんの店主',         hairColor: '#78350f', shirtColor: '#ea580c', bgTop: '#ffedd5', bgBottom: '#fef9c3' },
+    { job: '大学の研究員',             hairColor: '#111827', shirtColor: '#6366f1', bgTop: '#e0e7ff', bgBottom: '#f3e8ff' },
+    { job: '図書館の司書さん',         hairColor: '#6b4423', shirtColor: '#0d9488', bgTop: '#ccfbf1', bgBottom: '#fef3c7' },
+    { job: '退職後のご夫婦',           hairColor: '#d1d5db', shirtColor: '#8b5cf6', bgTop: '#fde68a', bgBottom: '#fed7aa' },
+    { job: 'グラフィックデザイナー',   hairColor: '#3f2e21', shirtColor: '#e11d48', bgTop: '#ffe4e6', bgBottom: '#e0f2fe' },
+    { job: 'カフェのオーナー',         hairColor: '#4a3525', shirtColor: '#b45309', bgTop: '#fef3c7', bgBottom: '#dcfce7' }
+  ];
+
+  // ==========================================
+  // 2. Three.js シーン・カメラ・照明初期化
+  // ==========================================
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x131921);
+  scene.fog = new THREE.FogExp2(0x131921, 0.01);
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 220);
+  camera.position.set(0, 28, 32);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.maxPolarAngle = Math.PI / 2.15;
+  controls.minDistance = 12;
+  controls.maxDistance = 65;
+  controls.target.set(0, 0, 1);
+
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.58);
+  scene.add(ambientLight);
+
+  const dirLight = new THREE.DirectionalLight(0xfff5e4, 0.85);
+  dirLight.position.set(20, 34, 18);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 2048;
+  dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.camera.near = 5;
+  dirLight.shadow.camera.far = 85;
+  const shadowD = 26;
+  dirLight.shadow.camera.left = -shadowD;
+  dirLight.shadow.camera.right = shadowD;
+  dirLight.shadow.camera.top = shadowD;
+  dirLight.shadow.camera.bottom = -shadowD;
+  scene.add(dirLight);
+
+  const feverLight = new THREE.PointLight(0xff9900, 0, 55);
+  feverLight.position.set(0, 16, 0);
+  scene.add(feverLight);
+
+  // ==========================================
+  // 3. 倉庫ゾーニング（4エリア＋空き段ボールスポット）
+  // ==========================================
+  const W = 40;
+  const D = 30;
+
+  const baseFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(W, 0.4, D),
+    new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.85 })
+  );
+  baseFloor.position.y = -0.2;
+  baseFloor.receiveShadow = true;
+  scene.add(baseFloor);
+
+  const raycastFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(W, D),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  raycastFloor.rotation.x = -Math.PI / 2;
+  scene.add(raycastFloor);
+
+  function createZoneFloor(x, z, w, d, colorHex) {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.8 })
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.01, z);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+
+    const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 0.02, d));
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xff9900 }));
+    line.position.set(x, 0.02, z);
+    scene.add(line);
+  }
+
+  createZoneFloor(-15, -4.5, 9, 19, 0x263849);
+  createZoneFloor(0.5, -4.5, 16, 19, 0x374151);
+  createZoneFloor(14.5, 0, 10, 28, 0x2c3531);
+  createZoneFloor(-5.5, 10, 28, 8, 0x3b322c);
+
+  const aisleStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 19),
+    new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.9 })
+  );
+  aisleStrip.rotation.x = -Math.PI / 2;
+  aisleStrip.position.set(-9, 0.015, -4.5);
+  scene.add(aisleStrip);
+
+  [-10.1, -7.9].forEach(lx => {
+    const line = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.18, 19),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(lx, 0.025, -4.5);
+    scene.add(line);
+  });
+
+  const boxColors = [0xc68b59, 0xd4a373, 0xb07d4f, 0xe0a96d];
+  const tapeMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+  function createCardboardBox(scale = 1, colorIdx = 0) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ color: boxColors[colorIdx % boxColors.length], roughness: 0.75 });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.85 * scale, 0.65 * scale, 0.85 * scale), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    const tape = new THREE.Mesh(new THREE.BoxGeometry(0.87 * scale, 0.04 * scale, 0.16 * scale), tapeMat);
+    tape.position.y = 0.33 * scale;
+    g.add(mesh, tape);
+    return g;
+  }
+
+  // ① 入荷ドック
+  const dockPickupPoints = [];
+  const palletMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
+  const containerColors = [0x1d4ed8, 0x047857];
+
+  [-9.5, 0.5].forEach((dz, idx) => {
+    const truckGroup = new THREE.Group();
+    truckGroup.position.set(-18.5, 0, dz);
+    const trailer = new THREE.Mesh(
+      new THREE.BoxGeometry(4.5, 2.8, 3.2),
+      new THREE.MeshStandardMaterial({ color: containerColors[idx], roughness: 0.5 })
+    );
+    trailer.position.set(0, 1.6, 0);
+    trailer.castShadow = true;
+    truckGroup.add(trailer);
+    scene.add(truckGroup);
+
+    const pallet = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.2, 2.4), palletMat);
+    pallet.position.set(-14.2, 0.1, dz);
+    pallet.receiveShadow = true;
+    scene.add(pallet);
+
+    for (let i = 0; i < 4; i++) {
+      const b = createCardboardBox(0.85, idx + i);
+      b.position.set(-14.2 + (i % 2 === 0 ? -0.45 : 0.45), 0.52 + Math.floor(i / 2) * 0.65, dz + (i % 2 === 0 ? 0.4 : -0.4));
+      scene.add(b);
+    }
+    dockPickupPoints.push(new THREE.Vector3(-12.3, 0, dz));
+  });
+
+  // ② 保管エリア（商品棚）
+  const shelves = [];
+  const shelfSlots = [
+    new THREE.Vector3(-4.5, 0, -11), new THREE.Vector3(0.5, 0, -11), new THREE.Vector3(5.5, 0, -11),
+    new THREE.Vector3(-4.5, 0, -4.5), new THREE.Vector3(0.5, 0, -4.5), new THREE.Vector3(5.5, 0, -4.5),
+    new THREE.Vector3(-4.5, 0, 2), new THREE.Vector3(0.5, 0, 2), new THREE.Vector3(5.5, 0, 2)
+  ];
+  const shelfPostMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.4, roughness: 0.5 });
+  const shelfBoardMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 });
+  const colorfulGoods = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6];
+
+  function addShelf() {
+    if (state.shelfCount >= state.maxShelves) return;
+    const pos = shelfSlots[state.shelfCount];
+    const g = new THREE.Group();
+    g.position.copy(pos);
+
+    const postGeo = new THREE.CylinderGeometry(0.1, 0.1, 3.4, 8);
+    [[-1.2, -0.6], [1.2, -0.6], [-1.2, 0.6], [1.2, 0.6]].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(postGeo, shelfPostMat);
+      post.position.set(px, 1.7, pz);
+      post.castShadow = true;
+      g.add(post);
+    });
+
+    [0.55, 1.7, 2.85].forEach((py, lvl) => {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.4), shelfBoardMat);
+      board.position.y = py;
+      board.castShadow = true;
+      board.receiveShadow = true;
+      g.add(board);
+
+      for (let bx = -0.75; bx <= 0.75; bx += 0.75) {
+        const cMat = new THREE.MeshStandardMaterial({
+          color: colorfulGoods[(lvl + Math.round(bx + 2) + state.shelfCount) % colorfulGoods.length],
+          roughness: 0.6
+        });
+        const item = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, 0.55), cMat);
+        item.position.set(bx, py + 0.3, (lvl % 2 === 0 ? 0.2 : -0.2));
+        item.castShadow = true;
+        g.add(item);
+      }
+    });
+
+    scene.add(g);
+    shelves.push({
+      mesh: g,
+      pickupPos: new THREE.Vector3(pos.x, 0, pos.z + 1.35)
+    });
+    state.shelfCount++;
+  }
+  addShelf();
+  addShelf();
+
+  // ③ 梱包・出荷エリア
+  const packingStations = [];
+  [-7, -1, 5].forEach((pz) => {
+    const desk = new THREE.Mesh(
+      new THREE.BoxGeometry(2.0, 0.85, 2.6),
+      new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.3, roughness: 0.6 })
+    );
+    desk.position.set(12.2, 0.425, pz);
+    desk.castShadow = true;
+    desk.receiveShadow = true;
+    scene.add(desk);
+
+    const monitor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.5, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x111827 })
+    );
+    monitor.position.set(12.5, 1.1, pz - 0.7);
+    scene.add(monitor);
+
+    packingStations.push(new THREE.Vector3(10.6, 0, pz));
+  });
+
+  const conveyorGroup = new THREE.Group();
+  conveyorGroup.position.set(15.8, 0, 0);
+  scene.add(conveyorGroup);
+
+  const convFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(2.4, 0.8, 24),
+    new THREE.MeshStandardMaterial({ color: 0x232f3e, metalness: 0.5 })
+  );
+  convFrame.position.y = 0.4;
+  convFrame.receiveShadow = true;
+  conveyorGroup.add(convFrame);
+
+  const convBelt = new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 0.08, 23.6),
+    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 })
+  );
+  convBelt.position.y = 0.82;
+  conveyorGroup.add(convBelt);
+
+  const rollerMat = new THREE.MeshStandardMaterial({ color: 0xff9900 });
+  for (let rz = -11; rz <= 11; rz += 1.1) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.9, 8), rollerMat);
+    r.rotation.z = Math.PI / 2;
+    r.position.set(0, 0.83, rz);
+    conveyorGroup.add(r);
+  }
+
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(15.8, 0, -11.5);
+  const gateMat = new THREE.MeshStandardMaterial({ color: 0xff9900, roughness: 0.3 });
+  const gPostL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 0.4), gateMat);
+  gPostL.position.set(-1.3, 1.6, 0);
+  const gPostR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.2, 0.4), gateMat);
+  gPostR.position.set(1.3, 1.6, 0);
+  const gTop = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.55, 0.6), gateMat);
+  gTop.position.set(0, 3.2, 0);
+  gateGroup.add(gPostL, gPostR, gTop);
+  scene.add(gateGroup);
+
+  const conveyorBoxes = [];
+
+  // ④ 猫の休憩・プレイルーム＆空の段ボール箱
+  const playMat = new THREE.Mesh(
+    new THREE.BoxGeometry(24, 0.08, 6.2),
+    new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.95 })
+  );
+  playMat.position.set(-5.5, 0.05, 10);
+  playMat.receiveShadow = true;
+  scene.add(playMat);
+
+  const openBoxes = [];
+  const openBoxMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85, side: THREE.DoubleSide });
+  [new THREE.Vector3(-16.0, 0, 11.5), new THREE.Vector3(6.8, 0, 8.2)].forEach((pos) => {
+    const boxG = new THREE.Group();
+    boxG.position.copy(pos);
+    const w = 1.35, h = 0.65, d = 1.35, t = 0.06;
+    const bottom = new THREE.Mesh(new THREE.BoxGeometry(w, t, d), openBoxMat);
+    bottom.position.y = 0.08;
+    const wallF = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), openBoxMat);
+    wallF.position.set(0, h / 2 + 0.05, d / 2);
+    const wallB = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), openBoxMat);
+    wallB.position.set(0, h / 2 + 0.05, -d / 2);
+    const wallL = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), openBoxMat);
+    wallL.position.set(-w / 2, h / 2 + 0.05, 0);
+    const wallR = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), openBoxMat);
+    wallR.position.set(w / 2, h / 2 + 0.05, 0);
+    boxG.add(bottom, wallF, wallB, wallL, wallR);
+    scene.add(boxG);
+    openBoxes.push({ pos: pos.clone(), occupant: null });
+  });
+
+  const foodSpots = [];
+  [-14.5, -12.0].forEach((fx, i) => {
+    const bowl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.65, 0.25, 16),
+      new THREE.MeshStandardMaterial({ color: i === 0 ? 0xf97316 : 0x38bdf8 })
+    );
+    bowl.position.set(fx, 0.2, 8.2);
+    scene.add(bowl);
+    const inner = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, 0.08, 14),
+      new THREE.MeshStandardMaterial({ color: i === 0 ? 0x78350f : 0x7dd3fc })
+    );
+    inner.position.set(fx, 0.31, 8.2);
+    scene.add(inner);
+    foodSpots.push(new THREE.Vector3(fx, 0, 9.4));
+  });
+
+  const bedSpots = [];
+  [-7.5, -4.5].forEach((bx, i) => {
+    const bedOuter = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 1.2, 0.35, 20),
+      new THREE.MeshStandardMaterial({ color: i === 0 ? 0xf472b6 : 0x818cf8, roughness: 0.9 })
+    );
+    bedOuter.position.set(bx, 0.24, 11.2);
+    bedOuter.receiveShadow = true;
+    scene.add(bedOuter);
+    const bedCushion = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.85, 0.2, 18),
+      new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 1.0 })
+    );
+    bedCushion.position.set(bx, 0.33, 11.2);
+    scene.add(bedCushion);
+    bedSpots.push(new THREE.Vector3(bx, 0, 11.2));
+  });
+
+  const towerGroup = new THREE.Group();
+  towerGroup.position.set(2.5, 0, 10);
+  const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.25, 16), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+  towerBase.position.y = 0.2;
+  const towerPole1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.4, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+  towerPole1.position.set(-0.4, 1.4, 0);
+  const towerStep1 = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+  towerStep1.position.set(-0.4, 2.6, 0);
+  const towerPole2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.6, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+  towerPole2.position.set(0.4, 2.2, 0.3);
+  const towerTop = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+  towerTop.position.set(0.4, 3.0, 0.3);
+  towerGroup.add(towerBase, towerPole1, towerStep1, towerPole2, towerTop);
+
+  const teaserPivot = new THREE.Group();
+  teaserPivot.position.set(0.4, 2.9, 0.3);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  rod.position.set(0.6, -0.5, 0.4);
+  rod.rotation.set(0.4, 0, 0.6);
+  const feather = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 8), new THREE.MeshStandardMaterial({ color: 0xec4899, emissive: 0x831843 }));
+  feather.position.set(1.15, -1.2, 0.75);
+  teaserPivot.add(rod, feather);
+  towerGroup.add(teaserPivot);
+  scene.add(towerGroup);
+
+  const playSpots = [
+    new THREE.Vector3(0.5, 0, 9.2),
+    new THREE.Vector3(4.5, 0, 9.5),
+    new THREE.Vector3(2.2, 0, 12.0),
+    new THREE.Vector3(5.2, 0, 11.5)
+  ];
+
+  // ==========================================
+  // 4. レーザーポインター
+  // ==========================================
+  const laserDot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xff1111 })
+  );
+  const laserRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.45, 20),
+    new THREE.MeshBasicMaterial({ color: 0xff4444, side: THREE.DoubleSide })
+  );
+  laserRing.rotation.x = -Math.PI / 2;
+  const laserGroup = new THREE.Group();
+  laserDot.position.y = 0.12;
+  laserRing.position.y = 0.06;
+  laserGroup.add(laserDot, laserRing);
+  laserGroup.visible = false;
+  scene.add(laserGroup);
+
+  // ==========================================
+  // 5. シャム猫スタッフ＆全画面エフェクト（2ショット・札幌市表彰・北海道表彰）
+  // ==========================================
+  const cats = [];
+  const selectableMeshes = [];
+  const overlayLayer = document.getElementById('overlay-layer');
+
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xf5e6c8, roughness: 0.6 });
+  const pointMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.7 });
+  const blueEyeMat = new THREE.MeshStandardMaterial({ color: 0x00b4ff, emissive: 0x0055aa, roughness: 0.2 });
+  const maleCollarMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
+  const femaleCollarMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.4 });
+  const bellMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+
+  function createSiameseCatMesh(isMale) {
+    const root = new THREE.Group();
+    const bodyPivot = new THREE.Group();
+    root.add(bodyPivot);
+
+    bodyPivot.scale.set(isMale ? 1.12 : 0.92, isMale ? 1.10 : 0.94, isMale ? 1.12 : 0.95);
+
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), creamMat);
+    torso.scale.set(0.95, 0.85, 1.35);
+    torso.position.set(0, 0.65, 0);
+    torso.castShadow = true;
+    bodyPivot.add(torso);
+
+    const collar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.055, 8, 20),
+      isMale ? maleCollarMat : femaleCollarMat
+    );
+    collar.position.set(0, 0.92, 0.38);
+    collar.rotation.x = Math.PI / 3;
+    bodyPivot.add(collar);
+
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), bellMat);
+    bell.position.set(0, 0.78, 0.68);
+    bodyPivot.add(bell);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.15, 0.55);
+    bodyPivot.add(headGroup);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), creamMat);
+    head.scale.set(1.05, 0.95, 1.0);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), pointMat);
+    muzzle.scale.set(1.15, 0.85, 0.8);
+    muzzle.position.set(0, -0.06, 0.35);
+    headGroup.add(muzzle);
+
+    const eyeGeo = new THREE.SphereGeometry(0.075, 12, 12);
+    const eyeL = new THREE.Mesh(eyeGeo, blueEyeMat);
+    eyeL.position.set(-0.17, 0.06, 0.40);
+    const eyeR = new THREE.Mesh(eyeGeo, blueEyeMat);
+    eyeR.position.set(0.17, 0.06, 0.40);
+    headGroup.add(eyeL, eyeR);
+
+    const earGeo = new THREE.ConeGeometry(0.18, 0.38, 4);
+    const earL = new THREE.Mesh(earGeo, pointMat);
+    earL.position.set(-0.26, 0.42, 0.02);
+    earL.rotation.set(0.1, 0, 0.28);
+    const earR = new THREE.Mesh(earGeo, pointMat);
+    earR.position.set(0.26, 0.42, 0.02);
+    earR.rotation.set(0.1, 0, -0.28);
+    headGroup.add(earL, earR);
+
+    const legs = [];
+    [[-0.27, 0.38], [0.27, 0.38], [-0.27, -0.38], [0.27, -0.38]].forEach(([lx, lz]) => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, 0.38, lz);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.09, 0.24, 10), creamMat);
+      upper.position.y = -0.05;
+      const paw = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.22, 10), pointMat);
+      paw.position.y = -0.24;
+      paw.castShadow = true;
+      legGroup.add(upper, paw);
+      bodyPivot.add(legGroup);
+      legs.push(legGroup);
+    });
+
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, 0.75, -0.66);
+    const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 0.85, 8), pointMat);
+    tailMesh.position.set(0, 0.32, -0.22);
+    tailMesh.rotation.x = -0.65;
+    tailPivot.add(tailMesh);
+    bodyPivot.add(tailPivot);
+
+    const carriedBox = createCardboardBox(0.85, isMale ? 0 : 1);
+    carriedBox.position.set(0, 1.32, -0.1);
+    carriedBox.visible = false;
+    bodyPivot.add(carriedBox);
+
+    const hitBox = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 2.1, 1.9),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitBox.position.set(0, 1.0, 0);
+    root.add(hitBox);
+
+    const bubbleEl = document.createElement('div');
+    bubbleEl.className = 'cat-bubble';
+    bubbleEl.style.opacity = '0';
+    overlayLayer.appendChild(bubbleEl);
+
+    return { root, bodyPivot, tailPivot, legs, carriedBox, hitBox, bubbleEl };
+  }
+
+  function assignNextWorkTarget(cat) {
+    if (Math.random() < 0.35) {
+      const dockPos = dockPickupPoints[Math.floor(Math.random() * dockPickupPoints.length)];
+      cat.targetPos.copy(dockPos);
+    } else {
+      const shelf = shelves[Math.floor(Math.random() * shelves.length)];
+      cat.targetPos.copy(shelf.pickupPos);
+    }
+    cat.state = 'TO_PICKUP';
+  }
+
+  let totalHiredEver = 0;
+
+  function hireCat(forcedMale = null) {
+    const malesNow = cats.filter(c => c.isMale).length;
+    const femalesNow = cats.filter(c => !c.isMale).length;
+    let isMale;
+    if (forcedMale !== null) isMale = forcedMale;
+    else if (malesNow === 0) isMale = true;
+    else if (femalesNow === 0) isMale = false;
+    else isMale = Math.random() < 0.5;
+
+    totalHiredEver++;
+    const namePool = isMale ? MALE_NAMES : FEMALE_NAMES;
+    const catName = namePool[totalHiredEver % namePool.length];
+    const personality = PERSONALITIES[Math.floor(Math.random() * PERSONALITIES.length)];
+
+    const meshParts = createSiameseCatMesh(isMale);
+    meshParts.root.position.set((Math.random() - 0.5) * 6, 0, 5);
+    scene.add(meshParts.root);
+
+    const catObj = {
+      ...meshParts,
+      id: totalHiredEver,
+      name: catName,
+      isMale,
+      personality,
+      carriedCount: 0,
+      socialScore: 0,
+      stamina: 85 + Math.random() * 15,
+      mood: 85 + Math.random() * 15,
+      state: 'TO_PICKUP',
+      prevState: 'TO_PICKUP',
+      targetPos: new THREE.Vector3(),
+      targetBoxObj: null,
+      actionTimer: 0,
+      stunTimer: 0,
+      forkliftCooldown: 0,
+      foodBuffTimer: 0,
+      moodBuffTimer: 0,
+      animPhase: Math.random() * Math.PI * 2
+    };
+
+    meshParts.hitBox.userData.cat = catObj;
+    selectableMeshes.push(meshParts.hitBox);
+
+    assignNextWorkTarget(catObj);
+    cats.push(catObj);
+  }
+
+  hireCat(true);
+  hireCat(false);
+
+  // ==========================================
+  // 全画面「里親さん＆シャム猫 幸せ2ショット動画（一定時間で自動消滅）」
+  // ==========================================
+  const gradOverlay = document.getElementById('graduation-fullscreen');
+  const photoCanvas = document.getElementById('photo-canvas');
+  const photoCtx = photoCanvas.getContext('2d');
+  const gradAutoBar = document.getElementById('grad-auto-bar');
+  let photoAnimId = null;
+  let gradAutoCloseTimer = null;
+
+  function startTwoShotAnimation(cat, adopter, ward) {
+    if (photoAnimId) cancelAnimationFrame(photoAnimId);
+    let t = 0;
+
+    function drawFrame() {
+      t += 0.05;
+      const w = photoCanvas.width;
+      const h = photoCanvas.height;
+      photoCtx.clearRect(0, 0, w, h);
+
+      // 背景グラデーション
+      const bgGrad = photoCtx.createLinearGradient(0, 0, 0, h);
+      bgGrad.addColorStop(0, adopter.bgTop);
+      bgGrad.addColorStop(1, adopter.bgBottom);
+      photoCtx.fillStyle = bgGrad;
+      photoCtx.fillRect(0, 0, w, h);
+
+      // 窓からの光線
+      photoCtx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      photoCtx.beginPath();
+      photoCtx.moveTo(40, 0);
+      photoCtx.lineTo(180, 0);
+      photoCtx.lineTo(260, h);
+      photoCtx.lineTo(10, h);
+      photoCtx.closePath();
+      photoCtx.fill();
+
+      // 床・芝生ライン
+      photoCtx.fillStyle = '#fde68a';
+      photoCtx.fillRect(0, h - 36, w, 36);
+
+      // 写真右上の撮影地スタンプ（札幌市〇〇区）
+      photoCtx.fillStyle = 'rgba(120, 53, 15, 0.78)';
+      photoCtx.beginPath();
+      photoCtx.roundRect(w - 155, 10, 143, 24, 12);
+      photoCtx.fill();
+      photoCtx.fillStyle = '#fef3c7';
+      photoCtx.font = 'bold 12px sans-serif';
+      photoCtx.textAlign = 'center';
+      photoCtx.fillText(`📍 札幌市${ward}`, w - 83, 26);
+
+      // 1) 里親さん（左側）
+      const humanBob = Math.sin(t * 2) * 3;
+      const hx = 145;
+      const hy = 122 + humanBob;
+
+      photoCtx.fillStyle = adopter.shirtColor;
+      photoCtx.beginPath();
+      photoCtx.roundRect(hx - 42, hy + 28, 84, 88, 24);
+      photoCtx.fill();
+
+      photoCtx.fillStyle = adopter.hairColor;
+      photoCtx.beginPath();
+      photoCtx.arc(hx, hy - 8, 42, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      photoCtx.fillStyle = '#fed7aa';
+      photoCtx.beginPath();
+      photoCtx.arc(hx, hy, 35, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      photoCtx.fillStyle = adopter.hairColor;
+      photoCtx.beginPath();
+      photoCtx.arc(hx, hy - 14, 34, Math.PI, Math.PI * 2);
+      photoCtx.fill();
+
+      // にっこり目
+      photoCtx.strokeStyle = '#3b2314';
+      photoCtx.lineWidth = 3;
+      photoCtx.beginPath();
+      photoCtx.arc(hx - 12, hy - 2, 6, Math.PI, 0);
+      photoCtx.stroke();
+      photoCtx.beginPath();
+      photoCtx.arc(hx + 12, hy - 2, 6, Math.PI, 0);
+      photoCtx.stroke();
+
+      // ほっぺ＆笑顔
+      photoCtx.fillStyle = 'rgba(244, 114, 182, 0.45)';
+      photoCtx.beginPath();
+      photoCtx.arc(hx - 18, hy + 7, 5, 0, Math.PI * 2);
+      photoCtx.arc(hx + 18, hy + 7, 5, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      photoCtx.fillStyle = '#ef4444';
+      photoCtx.beginPath();
+      photoCtx.arc(hx, hy + 11, 8, 0, Math.PI);
+      photoCtx.fill();
+
+      // 抱っこする腕
+      photoCtx.fillStyle = '#fed7aa';
+      photoCtx.beginPath();
+      photoCtx.roundRect(hx + 15, hy + 46, 65, 18, 9);
+      photoCtx.fill();
+
+      // 2) 卒業するシャム猫さん（右側）
+      const catBob = Math.sin(t * 3 + 0.5) * 4;
+      const cx = 255;
+      const cy = 138 + catBob;
+
+      // しっぽ
+      photoCtx.strokeStyle = '#3b2314';
+      photoCtx.lineWidth = 8;
+      photoCtx.lineCap = 'round';
+      photoCtx.beginPath();
+      photoCtx.moveTo(cx + 28, cy + 45);
+      photoCtx.quadraticCurveTo(cx + 62 + Math.sin(t * 4) * 10, cy + 15, cx + 52, cy - 10);
+      photoCtx.stroke();
+
+      // 体
+      photoCtx.fillStyle = '#f5e6c8';
+      photoCtx.beginPath();
+      photoCtx.ellipse(cx, cy + 30, 30, 34, 0, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      // 首輪＆鈴
+      photoCtx.strokeStyle = cat.isMale ? '#2563eb' : '#ec4899';
+      photoCtx.lineWidth = 7;
+      photoCtx.beginPath();
+      photoCtx.moveTo(cx - 22, cy + 8);
+      photoCtx.lineTo(cx + 22, cy + 8);
+      photoCtx.stroke();
+
+      photoCtx.fillStyle = '#facc15';
+      photoCtx.beginPath();
+      photoCtx.arc(cx, cy + 12, 6, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      // 三角耳
+      photoCtx.fillStyle = '#3b2314';
+      photoCtx.beginPath();
+      photoCtx.moveTo(cx - 28, cy - 15);
+      photoCtx.lineTo(cx - 18, cy - 46);
+      photoCtx.lineTo(cx - 4, cy - 22);
+      photoCtx.fill();
+
+      photoCtx.beginPath();
+      photoCtx.moveTo(cx + 28, cy - 15);
+      photoCtx.lineTo(cx + 18, cy - 46);
+      photoCtx.lineTo(cx + 4, cy - 22);
+      photoCtx.fill();
+
+      // 頭
+      photoCtx.fillStyle = '#f5e6c8';
+      photoCtx.beginPath();
+      photoCtx.ellipse(cx, cy - 10, 30, 25, 0, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      // 焦げ茶マスク
+      photoCtx.fillStyle = '#3b2314';
+      photoCtx.beginPath();
+      photoCtx.ellipse(cx, cy - 7, 19, 14, 0, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      // 青い瞳
+      photoCtx.fillStyle = '#00b4ff';
+      photoCtx.beginPath();
+      photoCtx.arc(cx - 10, cy - 10, 4.5, 0, Math.PI * 2);
+      photoCtx.arc(cx + 10, cy - 10, 4.5, 0, Math.PI * 2);
+      photoCtx.fill();
+      photoCtx.fillStyle = '#ffffff';
+      photoCtx.beginPath();
+      photoCtx.arc(cx - 11.5, cy - 11.5, 1.8, 0, Math.PI * 2);
+      photoCtx.arc(cx + 8.5, cy - 11.5, 1.8, 0, Math.PI * 2);
+      photoCtx.fill();
+
+      // ハート＆キラキラ
+      photoCtx.textAlign = 'left';
+      for (let i = 0; i < 6; i++) {
+        const hxFloat = 75 + i * 52 + Math.sin(t * 2 + i) * 10;
+        const hyFloat = h - ((t * 32 + i * 45) % (h + 20));
+        photoCtx.font = '19px sans-serif';
+        photoCtx.fillText(i % 2 === 0 ? '💖' : '✨', hxFloat, hyFloat);
+      }
+
+      photoAnimId = requestAnimationFrame(drawFrame);
+    }
+    drawFrame();
+  }
+
+  function spawnConfetti(targetEl, icons) {
+    for (let i = 0; i < 24; i++) {
+      const el = document.createElement('div');
+      el.className = 'confetti-particle';
+      el.textContent = icons[i % icons.length];
+      el.style.left = `${Math.random() * 100}vw`;
+      el.style.animationDelay = `${Math.random() * 0.5}s`;
+      targetEl.appendChild(el);
+      setTimeout(() => el.remove(), 3700);
+    }
+  }
+
+  function closeGraduationFullscreen() {
+    gradOverlay.classList.remove('show');
+    if (photoAnimId) {
+      cancelAnimationFrame(photoAnimId);
+      photoAnimId = null;
+    }
+    if (gradAutoCloseTimer) {
+      clearTimeout(gradAutoCloseTimer);
+      gradAutoCloseTimer = null;
+    }
+  }
+
+  document.getElementById('grad-close-btn').addEventListener('click', closeGraduationFullscreen);
+
+  // ==========================================
+  // 全画面「自治体表彰エフェクト（札幌市100匹単位 / 北海道1000匹単位）」
+  // ==========================================
+  const awardOverlay = document.getElementById('award-fullscreen');
+  const awardCard = document.getElementById('award-card');
+  const awardAutoBar = document.getElementById('award-auto-bar');
+  let awardAutoCloseTimer = null;
+
+  function closeAwardFullscreen() {
+    awardOverlay.classList.remove('show');
+    if (awardAutoCloseTimer) {
+      clearTimeout(awardAutoCloseTimer);
+      awardAutoCloseTimer = null;
+    }
+  }
+
+  document.getElementById('award-close-btn').addEventListener('click', closeAwardFullscreen);
+
+  function triggerMilestoneAward(count) {
+    // 2ショットモーダルが開いていたら閉じて表彰状を優先表示
+    closeGraduationFullscreen();
+
+    const isHokkaido = (count % 1000 === 0);
+    const grantMoney = isHokkaido ? 25000 : 2500;
+    state.money += grantMoney;
+    updateUI();
+
+    if (isHokkaido) {
+      awardCard.classList.add('hokkaido-style');
+      document.getElementById('award-emblem').textContent = '👑🏔️👑';
+      document.getElementById('award-title').textContent = '北海道知事 特別表彰状';
+      document.getElementById('award-recipient').textContent = '保護シャム猫物流センター 殿';
+      document.getElementById('award-body').textContent =
+        `貴センターは保護シャム猫の社会化と譲渡推進に尽力され、ついに累計 ${count.toLocaleString()} 匹もの尊い命を全道の温かなご家庭へ繋ぎました。その偉大な功績を讃え、北海道より深く感謝の意を表します。`;
+      document.getElementById('award-issuer').textContent = '北海道知事';
+      document.getElementById('award-grant').textContent = `🎊 北海道特別動物愛護助成金 +$${grantMoney.toLocaleString()} 交付！`;
+      spawnConfetti(awardOverlay, ['👑', '🏆', '✨', '🎊', '🐾', '💙']);
+    } else {
+      awardCard.classList.remove('hokkaido-style');
+      document.getElementById('award-emblem').textContent = '🏅🌸🏅';
+      document.getElementById('award-title').textContent = '札幌市 功労表彰状';
+      document.getElementById('award-recipient').textContent = '保護シャム猫物流センター 殿';
+      document.getElementById('award-body').textContent =
+        `貴センターは札幌市全10区における保護猫の育成と里親マッチングに貢献され、累計 ${count.toLocaleString()} 匹の卒業を達成されました。市民と猫が共生する街づくりへの多大なる寄与を讃え、ここに表彰いたします。`;
+      document.getElementById('award-issuer').textContent = '札幌市長';
+      document.getElementById('award-grant').textContent = `🎊 札幌市保護活動助成金 +$${grantMoney.toLocaleString()} 交付！`;
+      spawnConfetti(awardOverlay, ['🏅', '🌸', '🎉', '✨', '🐾', '🏡']);
+    }
+
+    awardOverlay.classList.add('show');
+
+    // 一定時間（5.5秒）で自動的に閉じるプログレスバー＆タイマー
+    const DURATION_MS = 5500;
+    awardAutoBar.style.transition = 'none';
+    awardAutoBar.style.transform = 'scaleX(1)';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        awardAutoBar.style.transition = `transform ${DURATION_MS}ms linear`;
+        awardAutoBar.style.transform = 'scaleX(0)';
+      });
+    });
+
+    if (awardAutoCloseTimer) clearTimeout(awardAutoCloseTimer);
+    awardAutoCloseTimer = setTimeout(closeAwardFullscreen, DURATION_MS);
+  }
+
+  // ==========================================
+  // 保護猫の卒業（里親決定）イベント発火
+  // ==========================================
+  function triggerCatGraduation(cat) {
+    cat.state = 'GRADUATING';
+    cat.actionTimer = 2.2;
+    cat.carriedBox.visible = false;
+
+    if (cat.targetBoxObj) {
+      cat.targetBoxObj.occupant = null;
+      cat.targetBoxObj = null;
+    }
+
+    const ward = SAPPORO_WARDS[Math.floor(Math.random() * SAPPORO_WARDS.length)];
+    const adopter = ADOPTER_JOBS[Math.floor(Math.random() * ADOPTER_JOBS.length)];
+
+    // 迎え入れ費用($100固定)を上回る寄付金報酬
+    const donation = 140 + state.valueLevel * 20;
+    state.money += donation;
+    state.graduatedCount += 1;
+
+    spawnFloatingText(cat.root.position, `🏡 卒業おめでとう！ +$${donation}`, true);
+    updateUI();
+
+    // 100匹単位（札幌市表彰）・1000匹単位（北海道表彰）の節目チェック
+    if (state.graduatedCount > 0 && state.graduatedCount % 100 === 0) {
+      triggerMilestoneAward(state.graduatedCount);
+      return;
+    }
+
+    // 通常の卒業2ショット記念写真エフェクト（3.6秒で自動的に消える）
+    const suffix = cat.isMale ? 'くん (♂)' : 'ちゃん (♀)';
+    document.getElementById('grad-photo-title').textContent = `🐱 ${cat.name}${suffix} 卒業記念2ショット`;
+    document.getElementById('grad-adopter-profile').textContent = `📍 札幌市${ward}在住 ／ ${adopter.job}`;
+    document.getElementById('grad-photo-desc').textContent = `新しい家族に迎えられ、札幌市${ward}のお家へ出発します！`;
+    document.getElementById('grad-photo-reward').textContent = `🎁 里親さんからの寄付金 +$${donation} を受け取りました！`;
+
+    gradOverlay.classList.add('show');
+    spawnConfetti(gradOverlay, ['🌸', '💖', '🎉', '✨', '🐾', '🏡']);
+    startTwoShotAnimation(cat, adopter, ward);
+
+    const SHOW_DURATION_MS = 3600;
+    gradAutoBar.style.transition = 'none';
+    gradAutoBar.style.transform = 'scaleX(1)';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        gradAutoBar.style.transition = `transform ${SHOW_DURATION_MS}ms linear`;
+        gradAutoBar.style.transform = 'scaleX(0)';
+      });
+    });
+
+    if (gradAutoCloseTimer) clearTimeout(gradAutoCloseTimer);
+    gradAutoCloseTimer = setTimeout(closeGraduationFullscreen, SHOW_DURATION_MS);
+  }
+
+  function removeGraduatedCat(cat) {
+    scene.remove(cat.root);
+    cat.bubbleEl.remove();
+    const hitIdx = selectableMeshes.indexOf(cat.hitBox);
+    if (hitIdx !== -1) selectableMeshes.splice(hitIdx, 1);
+    const idx = cats.indexOf(cat);
+    if (idx !== -1) cats.splice(idx, 1);
+
+    if (state.selectedCat === cat) {
+      state.selectedCat = null;
+      document.getElementById('cat-inspector').style.display = 'none';
+    }
+
+    if (cats.length === 0) {
+      hireCat();
+    }
+    updateUI();
+  }
+
+  // ==========================================
+  // 6. フォークリフト巡回
+  // ==========================================
+  const forklift = new THREE.Group();
+  forklift.position.set(-9, 0, -13);
+  scene.add(forklift);
+
+  const flYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+  const flDark = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
+  const flMetal = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7 });
+
+  const flBody = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 2.2), flYellow);
+  flBody.position.set(0, 0.75, 0);
+  flBody.castShadow = true;
+  forklift.add(flBody);
+
+  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 1.4), flDark);
+  cabRoof.position.set(0, 2.2, -0.2);
+  forklift.add(cabRoof);
+  [[-0.55, -0.8], [0.55, -0.8], [-0.55, 0.4], [0.55, 0.4]].forEach(([px, pz]) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), flDark);
+    post.position.set(px, 1.65, pz);
+    forklift.add(post);
+  });
+
+  const beaconMat = new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff3300, emissiveIntensity: 0.8 });
+  const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.25, 10), beaconMat);
+  beacon.position.set(0, 2.38, -0.2);
+  forklift.add(beacon);
+
+  const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), flDark);
+  mastL.position.set(-0.4, 1.25, 1.25);
+  const mastR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), flDark);
+  mastR.position.set(0.4, 1.25, 1.25);
+  const forkL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 1.1), flMetal);
+  forkL.position.set(-0.35, 0.25, 1.8);
+  const forkR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 1.1), flMetal);
+  forkR.position.set(0.35, 0.25, 1.8);
+  forklift.add(mastL, mastR, forkL, forkR);
+
+  let forkliftDir = 1;
+
+  // ==========================================
+  // 7. タップ操作（猫のなでなで＆選択 / レーザーポインター誘導）
+  // ==========================================
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let pointerDownPos = { x: 0, y: 0 };
+
+  const laserToggleBtn = document.getElementById('laser-toggle');
+  laserToggleBtn.addEventListener('click', () => {
+    state.laserMode = !state.laserMode;
+    controls.enabled = !state.laserMode;
+    laserToggleBtn.classList.toggle('active', state.laserMode);
+    laserToggleBtn.textContent = state.laserMode ? '🔴 レーザー誘導: ON (床をなぞる)' : '🔴 レーザー誘導: OFF';
+    if (!state.laserMode) {
+      state.laserActive = false;
+      laserGroup.visible = false;
+    }
+  });
+
+  function updateLaserFromEvent(e) {
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObject(raycastFloor);
+    if (hits.length > 0) {
+      state.laserPos.copy(hits[0].point);
+      state.laserPos.x = THREE.MathUtils.clamp(state.laserPos.x, -18, 18);
+      state.laserPos.z = THREE.MathUtils.clamp(state.laserPos.z, -13, 13);
+      laserGroup.position.copy(state.laserPos);
+      laserGroup.visible = true;
+    }
+  }
+
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    pointerDownPos = { x: e.clientX, y: e.clientY };
+    if (state.laserMode) {
+      state.laserActive = true;
+      updateLaserFromEvent(e);
+    }
+  });
+
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (state.laserMode && state.laserActive) {
+      updateLaserFromEvent(e);
+    }
+  });
+
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (state.laserMode) {
+      state.laserActive = false;
+      laserGroup.visible = false;
+      return;
+    }
+
+    const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+    if (moveDist > 8) return;
+
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+    const intersects = raycaster.intersectObjects(selectableMeshes);
+    if (intersects.length > 0) {
+      const clickedCat = intersects[0].object.userData.cat;
+      state.selectedCat = clickedCat;
+      document.getElementById('cat-inspector').style.display = 'block';
+
+      if (clickedCat.state === 'IN_BOX') {
+        if (clickedCat.targetBoxObj) {
+          clickedCat.targetBoxObj.occupant = null;
+          clickedCat.targetBoxObj = null;
+        }
+        clickedCat.bodyPivot.position.y = 0;
+        clickedCat.mood = 100;
+        clickedCat.socialScore = Math.min(100, clickedCat.socialScore + 8);
+        spawnFloatingText(clickedCat.root.position, '💕 なでなで！人馴れUP', false);
+        if (clickedCat.socialScore >= 100) {
+          triggerCatGraduation(clickedCat);
+        } else {
+          assignNextWorkTarget(clickedCat);
+        }
+      }
+      updateInspector();
+    }
+  });
+
+  document.getElementById('cat-inspector-close').addEventListener('click', () => {
+    state.selectedCat = null;
+    document.getElementById('cat-inspector').style.display = 'none';
+  });
+
+  function getCatStatusLabel(cat) {
+    switch (cat.state) {
+      case 'TO_PICKUP':
+      case 'TO_PACK': return '仕事中 📦';
+      case 'TO_FOOD':
+      case 'EATING':
+      case 'TO_BED':
+      case 'SLEEPING': return 'おやつ・休憩中 🐟';
+      case 'TO_PLAY':
+      case 'PLAYING': return '遊び中 🪶';
+      case 'TO_BOX':
+      case 'IN_BOX': return '箱にすっぽり中 📦✨';
+      case 'GROOMING': return '毛づくろい交流中 💕';
+      case 'GRADUATING': return '里親さんのお家へ出発！🏡';
+      case 'STUNNED': return 'びっくり停止中！';
+      default: return '稼働中';
+    }
+  }
+
+  function updateInspector() {
+    const cat = state.selectedCat;
+    if (!cat) return;
+    const genderTag = cat.isMale ? '<span class="male-badge">♂ オス</span>' : '<span class="female-badge">♀ メス</span>';
+    document.getElementById('cat-inspector-name').innerHTML = `🐱 ${cat.name} (${genderTag})`;
+    document.getElementById('ins-skill').textContent = cat.personality.label;
+    document.getElementById('ins-state').textContent = getCatStatusLabel(cat);
+    document.getElementById('ins-carried').textContent = `${cat.carriedCount} 個`;
+    document.getElementById('ins-social').style.width = `${Math.max(0, Math.min(100, cat.socialScore))}%`;
+    document.getElementById('ins-stamina').style.width = `${Math.max(0, Math.min(100, cat.stamina))}%`;
+    document.getElementById('ins-mood').style.width = `${Math.max(0, Math.min(100, cat.mood))}%`;
+  }
+
+  // ==========================================
+  // 8. UI更新・ショップ購入・フローティング演出
+  // ==========================================
+  const uiMoney = document.getElementById('ui-money');
+  const uiShipped = document.getElementById('ui-shipped');
+  const uiCats = document.getElementById('ui-cats');
+  const uiMale = document.getElementById('ui-male');
+  const uiFemale = document.getElementById('ui-female');
+  const uiGraduated = document.getElementById('ui-graduated');
+  const eventBanner = document.getElementById('event-banner');
+
+  const btnHire = document.getElementById('btn-hire');
+  const btnShelf = document.getElementById('btn-shelf');
+  const btnFood = document.getElementById('btn-food');
+  const btnToy = document.getElementById('btn-toy');
+  const btnValue = document.getElementById('btn-value');
+
+  function getRewardForCat(cat) {
+    let base = state.baseReward + (state.valueLevel - 1) * 18;
+    if (cat.personality.id === 'polite') base += 15;
+    return state.isFever ? base * 2 : base;
+  }
+
+  function getToyBonusDuration() {
+    return 15 + (state.toyLevel - 1) * 5;
+  }
+
+  function updateUI() {
+    uiMoney.textContent = `$${state.money.toLocaleString()}`;
+    uiShipped.textContent = state.shipped.toLocaleString();
+    uiCats.textContent = cats.length;
+    uiMale.textContent = cats.filter(c => c.isMale).length;
+    uiFemale.textContent = cats.filter(c => !c.isMale).length;
+    uiGraduated.textContent = `${state.graduatedCount.toLocaleString()}匹`;
+
+    document.getElementById('cost-hire').textContent = `$${FIXED_HIRE_COST} (固定)`;
+    btnHire.disabled = state.money < FIXED_HIRE_COST;
+
+    if (state.shelfCount >= state.maxShelves) {
+      document.getElementById('cost-shelf').textContent = 'MAX';
+      btnShelf.disabled = true;
+    } else {
+      document.getElementById('cost-shelf').textContent = `$${state.shelfCost.toLocaleString()}`;
+      btnShelf.disabled = state.money < state.shelfCost;
+    }
+    document.getElementById('sub-shelf').textContent = `現在: ${state.shelfCount}基 / 最大${state.maxShelves}基`;
+
+    document.getElementById('cost-food').textContent = `$${state.foodCost.toLocaleString()}`;
+    document.getElementById('sub-food').textContent = `Lv.${state.foodLevel} (食後速度+${20 + state.foodLevel * 5}%)`;
+    btnFood.disabled = state.money < state.foodCost;
+
+    document.getElementById('cost-toy').textContent = `$${state.toyCost.toLocaleString()}`;
+    document.getElementById('sub-toy').textContent = `Lv.${state.toyLevel} (ボーナス${getToyBonusDuration()}秒)`;
+    btnToy.disabled = state.money < state.toyCost;
+
+    document.getElementById('cost-value').textContent = `$${state.valueCost.toLocaleString()}`;
+    const unit = state.baseReward + (state.valueLevel - 1) * 18;
+    document.getElementById('sub-value').textContent = `Lv.${state.valueLevel} ($${unit} / 個)`;
+    btnValue.disabled = state.money < state.valueCost;
+  }
+
+  function spawnFloatingText(worldPos, text, isFever, isLove = false) {
+    const vec = worldPos.clone();
+    vec.y += 2.3;
+    vec.project(camera);
+
+    const x = (vec.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-vec.y * 0.5 + 0.5) * window.innerHeight;
+
+    const el = document.createElement('div');
+    el.className = 'float-text' + (isFever ? ' fever-text' : '') + (isLove ? ' love-text' : '');
+    el.textContent = text;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    overlayLayer.appendChild(el);
+    setTimeout(() => el.remove(), 1300);
+  }
+
+  btnHire.addEventListener('click', () => {
+    if (state.money >= FIXED_HIRE_COST) {
+      state.money -= FIXED_HIRE_COST;
+      hireCat();
+      updateUI();
+    }
+  });
+
+  btnShelf.addEventListener('click', () => {
+    if (state.money >= state.shelfCost && state.shelfCount < state.maxShelves) {
+      state.money -= state.shelfCost;
+      state.shelfCost = Math.round(state.shelfCost * 1.35);
+      addShelf();
+      updateUI();
+    }
+  });
+
+  btnFood.addEventListener('click', () => {
+    if (state.money >= state.foodCost) {
+      state.money -= state.foodCost;
+      state.foodLevel++;
+      state.foodCost = Math.round(state.foodCost * 1.4);
+      updateUI();
+    }
+  });
+
+  btnToy.addEventListener('click', () => {
+    if (state.money >= state.toyCost) {
+      state.money -= state.toyCost;
+      state.toyLevel++;
+      state.toyCost = Math.round(state.toyCost * 1.4);
+      updateUI();
+    }
+  });
+
+  btnValue.addEventListener('click', () => {
+    if (state.money >= state.valueCost) {
+      state.money -= state.valueCost;
+      state.valueLevel++;
+      state.valueCost = Math.round(state.valueCost * 1.42);
+      updateUI();
+    }
+  });
+
+  updateUI();
+
+  // ==========================================
+  // 9. タイムセールタイマー
+  // ==========================================
+  setInterval(() => {
+    state.feverTimer -= 1;
+    if (!state.isFever && state.feverTimer <= 0) {
+      state.isFever = true;
+      state.feverTimer = state.feverDuration;
+      eventBanner.classList.add('fever');
+      eventBanner.innerHTML = `🔥タイムセール発生！売上2倍！（残り <span id="ui-timer">${state.feverTimer}</span>秒）`;
+      ambientLight.intensity = 0.85;
+      feverLight.intensity = 1.6;
+      scene.background.setHex(0x2d1b33);
+    } else if (state.isFever && state.feverTimer <= 0) {
+      state.isFever = false;
+      state.feverTimer = state.feverInterval;
+      eventBanner.classList.remove('fever');
+      eventBanner.innerHTML = `🚚 通常稼働（セールまで: <span id="ui-timer">${state.feverTimer}</span>秒）`;
+      ambientLight.intensity = 0.58;
+      feverLight.intensity = 0;
+      scene.background.setHex(0x131921);
+    } else {
+      const tEl = document.getElementById('ui-timer');
+      if (tEl) tEl.textContent = state.feverTimer;
+    }
+  }, 1000);
+
+  // ==========================================
+  // 10. メインアニメーションループ
+  // ==========================================
+  const clock = new THREE.Clock();
+
+  function updateBubble(cat, iconText) {
+    if (!iconText) {
+      cat.bubbleEl.style.opacity = '0';
+      return;
+    }
+    const pos = cat.root.position.clone();
+    pos.y += 2.25;
+    pos.project(camera);
+    if (pos.z > 1) {
+      cat.bubbleEl.style.opacity = '0';
+      return;
+    }
+    const x = (pos.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-pos.y * 0.5 + 0.5) * window.innerHeight;
+    cat.bubbleEl.textContent = iconText;
+    cat.bubbleEl.style.left = `${x}px`;
+    cat.bubbleEl.style.top = `${y}px`;
+    cat.bubbleEl.style.opacity = '1';
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.1);
+    const elapsed = clock.getElapsedTime();
+
+    if (state.groomCooldown > 0) state.groomCooldown -= dt;
+
+    if (state.isFever) {
+      feverLight.intensity = 1.3 + Math.sin(elapsed * 8) * 0.45;
+    }
+
+    if (laserGroup.visible) {
+      const s = 1 + Math.sin(elapsed * 18) * 0.25;
+      laserRing.scale.set(s, s, 1);
+    }
+
+    teaserPivot.rotation.z = Math.sin(elapsed * 3.5) * 0.25;
+    teaserPivot.rotation.x = Math.cos(elapsed * 2.5) * 0.15;
+
+    const flSpeed = 5.2;
+    forklift.position.z += forkliftDir * flSpeed * dt;
+    if (forklift.position.z > 4.2) {
+      forklift.position.z = 4.2;
+      forkliftDir = -1;
+      forklift.rotation.y = Math.PI;
+    } else if (forklift.position.z < -13.2) {
+      forklift.position.z = -13.2;
+      forkliftDir = 1;
+      forklift.rotation.y = 0;
+    }
+    beaconMat.emissiveIntensity = 0.5 + Math.sin(elapsed * 12) * 0.5;
+
+    for (let i = conveyorBoxes.length - 1; i >= 0; i--) {
+      const cb = conveyorBoxes[i];
+      cb.position.z -= 4.2 * dt;
+      if (cb.position.z < -11.5) {
+        conveyorGroup.remove(cb);
+        conveyorBoxes.splice(i, 1);
+      }
+    }
+
+    // オス(♂)とメス(♀)の交流（毛づくろい）判定
+    if (state.groomCooldown <= 0) {
+      for (let i = 0; i < cats.length; i++) {
+        const c1 = cats[i];
+        if (c1.state !== 'TO_PICKUP' && c1.state !== 'TO_PLAY') continue;
+        for (let j = i + 1; j < cats.length; j++) {
+          const c2 = cats[j];
+          if (c1.isMale === c2.isMale) continue;
+          if (c2.state !== 'TO_PICKUP' && c2.state !== 'TO_PLAY') continue;
+          if (c1.root.position.distanceTo(c2.root.position) < 1.8) {
+            c1.prevState = c1.state;
+            c2.prevState = c2.state;
+            c1.state = 'GROOMING';
+            c2.state = 'GROOMING';
+            c1.actionTimer = 2.6;
+            c2.actionTimer = 2.6;
+            c1.root.lookAt(c2.root.position.x, 0, c2.root.position.z);
+            c2.root.lookAt(c1.root.position.x, 0, c1.root.position.z);
+            state.groomCooldown = 18;
+            spawnFloatingText(c1.root.position, '💕 なかよし毛づくろい！', false, true);
+            break;
+          }
+        }
+        if (state.groomCooldown > 0) break;
+      }
+    }
+
+    for (let idx = cats.length - 1; idx >= 0; idx--) {
+      const cat = cats[idx];
+
+      if (cat.state === 'GRADUATING') {
+        cat.actionTimer -= dt;
+        cat.root.position.y += dt * 1.4;
+        cat.root.rotation.y += dt * 4.0;
+        cat.bodyPivot.scale.multiplyScalar(0.985);
+        updateBubble(cat, '🏡💖');
+        if (cat.actionTimer <= 0) {
+          removeGraduatedCat(cat);
+        }
+        continue;
+      }
+
+      if (cat.forkliftCooldown > 0) cat.forkliftCooldown -= dt;
+      if (cat.foodBuffTimer > 0) cat.foodBuffTimer -= dt;
+      if (cat.moodBuffTimer > 0) cat.moodBuffTimer -= dt;
+
+      let speedMult = cat.personality.speedMult;
+      if (cat.foodBuffTimer > 0) speedMult += (0.2 + state.foodLevel * 0.05) * cat.personality.foodMult;
+      if (cat.moodBuffTimer > 0) speedMult += 0.35;
+
+      let chasingLaser = false;
+      if (state.laserActive && ['TO_PICKUP', 'TO_PACK', 'TO_PLAY'].includes(cat.state)) {
+        if (cat.root.position.distanceTo(state.laserPos) < 11.5) {
+          chasingLaser = true;
+          speedMult *= 1.55;
+        }
+      }
+
+      const moveSpeed = 4.2 * speedMult;
+
+      if (!cat.personality.immuneFL && cat.state !== 'STUNNED' && cat.state !== 'IN_BOX' && cat.forkliftCooldown <= 0) {
+        if (cat.root.position.distanceTo(forklift.position) < 2.6) {
+          cat.prevState = cat.state;
+          cat.state = 'STUNNED';
+          cat.stunTimer = 3.0;
+          cat.bodyPivot.position.y = 0.3;
+        }
+      }
+
+      if (cat.state === 'STUNNED') {
+        cat.stunTimer -= dt;
+        cat.bodyPivot.position.y = Math.max(0, cat.bodyPivot.position.y - dt * 1.5);
+        cat.tailPivot.rotation.z = Math.sin(elapsed * 28) * 0.45;
+        updateBubble(cat, '❗');
+        if (cat.stunTimer <= 0) {
+          cat.state = cat.prevState;
+          cat.forkliftCooldown = 4.5;
+        }
+        continue;
+      }
+
+      // 人馴れ度上昇量をバランス調整（1匹あたり約20〜25回出荷でじっくり卒業するペースに）
+      if (cat.state === 'GROOMING') {
+        cat.actionTimer -= dt;
+        cat.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 8)) * 0.1;
+        cat.tailPivot.rotation.z = Math.sin(elapsed * 10) * 0.4;
+        updateBubble(cat, '💕');
+        if (cat.actionTimer <= 0) {
+          cat.mood = Math.min(100, cat.mood + 35);
+          cat.socialScore = Math.min(100, cat.socialScore + 4);
+          if (cat.socialScore >= 100) {
+            triggerCatGraduation(cat);
+          } else {
+            cat.state = cat.prevState;
+          }
+        }
+        continue;
+      }
+
+      if (cat.state === 'IN_BOX') {
+        cat.actionTimer -= dt;
+        cat.bodyPivot.position.y = -0.18;
+        cat.tailPivot.rotation.z = Math.sin(elapsed * 6) * 0.25;
+        updateBubble(cat, '📦✨');
+        if (cat.actionTimer <= 0) {
+          if (cat.targetBoxObj) {
+            cat.targetBoxObj.occupant = null;
+            cat.targetBoxObj = null;
+          }
+          cat.bodyPivot.position.y = 0;
+          cat.mood = Math.min(100, cat.mood + 45);
+          cat.socialScore = Math.min(100, cat.socialScore + 3.5);
+          if (cat.socialScore >= 100) {
+            triggerCatGraduation(cat);
+          } else {
+            assignNextWorkTarget(cat);
+          }
+        }
+        continue;
+      }
+
+      if (cat.state === 'EATING') {
+        cat.actionTimer -= dt;
+        cat.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 10)) * 0.08;
+        updateBubble(cat, '🐟');
+        if (cat.actionTimer <= 0) {
+          cat.state = 'TO_BED';
+          const bed = bedSpots[Math.floor(Math.random() * bedSpots.length)];
+          cat.targetPos.copy(bed);
+        }
+        continue;
+      }
+
+      if (cat.state === 'SLEEPING') {
+        cat.actionTimer -= dt;
+        cat.bodyPivot.position.y = -0.12;
+        cat.bodyPivot.rotation.z = 0.25;
+        updateBubble(cat, '💤');
+        if (cat.actionTimer <= 0) {
+          cat.bodyPivot.position.y = 0;
+          cat.bodyPivot.rotation.z = 0;
+          cat.stamina = 100;
+          cat.foodBuffTimer = 20 * cat.personality.foodMult;
+          assignNextWorkTarget(cat);
+        }
+        continue;
+      }
+
+      if (cat.state === 'PLAYING') {
+        cat.actionTimer -= dt;
+        cat.bodyPivot.position.y = Math.abs(Math.sin(elapsed * 11)) * 0.45;
+        cat.root.rotation.y += dt * 5.5;
+        cat.tailPivot.rotation.z = Math.sin(elapsed * 16) * 0.5;
+        updateBubble(cat, '🎵');
+        if (cat.actionTimer <= 0) {
+          cat.bodyPivot.position.y = 0;
+          cat.mood = 100;
+          cat.moodBuffTimer = getToyBonusDuration();
+          cat.socialScore = Math.min(100, cat.socialScore + 3.5);
+          if (cat.socialScore >= 100) {
+            triggerCatGraduation(cat);
+          } else {
+            assignNextWorkTarget(cat);
+          }
+        }
+        continue;
+      }
+
+      let bubbleIcon = '';
+      if (chasingLaser) bubbleIcon = '🔴⚡';
+      else if (cat.state === 'TO_FOOD' || cat.state === 'TO_BED') bubbleIcon = '🐟';
+      else if (cat.state === 'TO_PLAY') bubbleIcon = '🎵';
+      else if (cat.state === 'TO_BOX') bubbleIcon = '📦';
+      else if (cat.moodBuffTimer > 0) bubbleIcon = '✨';
+      updateBubble(cat, bubbleIcon);
+
+      const activeTarget = chasingLaser ? state.laserPos : cat.targetPos;
+      const toTarget = new THREE.Vector3().subVectors(activeTarget, cat.root.position);
+      toTarget.y = 0;
+      const dist = toTarget.length();
+
+      if (dist > 0.28) {
+        toTarget.normalize();
+        cat.root.position.addScaledVector(toTarget, moveSpeed * dt);
+
+        const targetAngle = Math.atan2(toTarget.x, toTarget.z);
+        let diff = targetAngle - cat.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        cat.root.rotation.y += diff * Math.min(1, dt * 12);
+
+        cat.animPhase += dt * moveSpeed * 3.3;
+        cat.bodyPivot.position.y = Math.abs(Math.sin(cat.animPhase)) * 0.2;
+        cat.bodyPivot.rotation.z = Math.sin(cat.animPhase) * 0.05;
+        cat.tailPivot.rotation.z = Math.sin(cat.animPhase * 0.8) * 0.35;
+
+        cat.legs[0].rotation.x = Math.sin(cat.animPhase) * 0.5;
+        cat.legs[1].rotation.x = -Math.sin(cat.animPhase) * 0.5;
+        cat.legs[2].rotation.x = -Math.sin(cat.animPhase) * 0.5;
+        cat.legs[3].rotation.x = Math.sin(cat.animPhase) * 0.5;
+
+        if (chasingLaser) {
+          cat.socialScore = Math.min(100, cat.socialScore + dt * 1.8);
+          cat.mood = Math.min(100, cat.mood + dt * 6);
+          if (cat.socialScore >= 100) {
+            triggerCatGraduation(cat);
+          }
+        }
+      } else if (!chasingLaser) {
+        if (cat.state === 'TO_PICKUP') {
+          cat.carriedBox.visible = true;
+          cat.state = 'TO_PACK';
+          const station = packingStations[Math.floor(Math.random() * packingStations.length)];
+          cat.targetPos.copy(station);
+        } else if (cat.state === 'TO_PACK') {
+          cat.carriedBox.visible = false;
+          cat.carriedCount += 1;
+          const reward = getRewardForCat(cat);
+          state.money += reward;
+          state.shipped += 1;
+          updateUI();
+
+          spawnFloatingText(cat.root.position, `+$${reward}`, state.isFever);
+
+          const beltBox = createCardboardBox(0.78, cat.carriedCount);
+          beltBox.position.set(0, 1.15, THREE.MathUtils.clamp(cat.root.position.z, -8, 8));
+          conveyorGroup.add(beltBox);
+          conveyorBoxes.push(beltBox);
+
+          // 1回の出荷あたりの人馴れ上昇を抑えて、卒業頻度を心地よいペースに調整
+          const socialGain = cat.personality.id === 'playful' ? 5.5 : 3.8;
+          cat.socialScore = Math.min(100, cat.socialScore + socialGain);
+          if (cat.socialScore >= 100) {
+            triggerCatGraduation(cat);
+            continue;
+          }
+
+          cat.stamina -= (16 + Math.random() * 7);
+          cat.mood -= (14 + Math.random() * 8);
+
+          if (cat.stamina <= 25) {
+            cat.state = 'TO_FOOD';
+            cat.targetPos.copy(foodSpots[Math.floor(Math.random() * foodSpots.length)]);
+          } else if (cat.mood <= 30) {
+            const freeBox = openBoxes.find(b => b.occupant === null);
+            if (freeBox && Math.random() < 0.55) {
+              freeBox.occupant = cat;
+              cat.targetBoxObj = freeBox;
+              cat.state = 'TO_BOX';
+              cat.targetPos.copy(freeBox.pos);
+            } else {
+              cat.state = 'TO_PLAY';
+              cat.targetPos.copy(playSpots[Math.floor(Math.random() * playSpots.length)]);
+            }
+          } else {
+            assignNextWorkTarget(cat);
+          }
+        } else if (cat.state === 'TO_BOX') {
+          cat.state = 'IN_BOX';
+          cat.actionTimer = 4.5;
+        } else if (cat.state === 'TO_FOOD') {
+          cat.state = 'EATING';
+          cat.actionTimer = Math.max(1.2, 2.5 - state.foodLevel * 0.25);
+        } else if (cat.state === 'TO_BED') {
+          cat.state = 'SLEEPING';
+          cat.actionTimer = Math.max(1.5, 3.0 - state.foodLevel * 0.25);
+        } else if (cat.state === 'TO_PLAY') {
+          cat.state = 'PLAYING';
+          cat.actionTimer = Math.max(1.8, 3.6 - state.toyLevel * 0.3);
+        }
+      }
+    }
+
+    if (state.selectedCat) {
+      updateInspector();
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+})();
+</script>
+</body>
+</html>
